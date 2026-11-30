@@ -12,6 +12,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
 };
 
+export const revalidate = 3600;
+
 const spectralSerif = Spectral({
   variable: "--font-spectral",
   subsets: ["latin"],
