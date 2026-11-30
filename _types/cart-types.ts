@@ -12,6 +12,7 @@ export interface CartContextType {
   removeFromCart: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
   clearCart: () => void;
+  updatePrices: (prices: Record<string, number>) => void;
   getTotalItems: () => number;
   getTotalPrice: () => number;
   showEmailSubmitted: boolean;

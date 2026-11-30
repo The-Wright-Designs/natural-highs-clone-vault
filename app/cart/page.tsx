@@ -15,9 +15,18 @@ export default function CartPage() {
     items,
     getTotalItems,
     clearCart,
+    updatePrices,
     showEmailSubmitted,
     setShowEmailSubmitted,
   } = useCart();
+
+  useEffect(() => {
+    updatePrices(
+      Object.fromEntries(
+        strainsData.map((s) => [createStrainSlug(s.title), s.price]),
+      ),
+    );
+  }, [items, updatePrices]);
   const totalItems = getTotalItems();
   const [showConfirmClear, setShowConfirmClear] = useState(false);
 

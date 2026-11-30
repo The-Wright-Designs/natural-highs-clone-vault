@@ -7,22 +7,23 @@ const {
   contact: { email, phone },
 } = contactData;
 
-export const fetchEmailAddress = async (recaptchaToken?: string) => {
-  if (recaptchaToken) {
-    const recaptchaResult = await verifyRecaptchaToken(recaptchaToken);
-    if (!recaptchaResult.success) {
-      throw new Error(recaptchaResult.error || "reCAPTCHA verification failed");
-    }
+async function requireRecaptcha(recaptchaToken?: string) {
+  if (!recaptchaToken) {
+    throw new Error("reCAPTCHA verification required");
   }
+
+  const recaptchaResult = await verifyRecaptchaToken(recaptchaToken);
+  if (!recaptchaResult.success) {
+    throw new Error(recaptchaResult.error || "reCAPTCHA verification failed");
+  }
+}
+
+export const fetchEmailAddress = async (recaptchaToken?: string) => {
+  await requireRecaptcha(recaptchaToken);
   return email;
 };
 
 export const fetchPhoneNumber = async (recaptchaToken?: string) => {
-  if (recaptchaToken) {
-    const recaptchaResult = await verifyRecaptchaToken(recaptchaToken);
-    if (!recaptchaResult.success) {
-      throw new Error(recaptchaResult.error || "reCAPTCHA verification failed");
-    }
-  }
+  await requireRecaptcha(recaptchaToken);
   return phone;
 };

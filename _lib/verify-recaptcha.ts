@@ -13,7 +13,7 @@ export async function verifyRecaptchaToken(
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: `secret=${secretKey}&response=${token}`,
+      body: new URLSearchParams({ secret: secretKey, response: token }),
     });
 
     const data = await response.json();

@@ -15,14 +15,12 @@ const ShowEmailAddress = ({ buttonClasses, linkClasses }: showContactProps) => {
   const [showSpinnerEmail, setShowSpinnerEmail] = useState(false);
 
   const handleShowEmailAddress = async () => {
+    if (!executeRecaptcha) return;
+
     setShowSpinnerEmail(true);
 
     try {
-      let recaptchaToken: string | undefined;
-
-      if (executeRecaptcha) {
-        recaptchaToken = await executeRecaptcha("fetch_email");
-      }
+      const recaptchaToken = await executeRecaptcha("fetch_email");
 
       const emailAddress =
         (await fetchEmailAddress(recaptchaToken)) || "Email not found";

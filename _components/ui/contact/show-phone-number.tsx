@@ -15,14 +15,12 @@ const ShowPhoneNumber = ({ buttonClasses, linkClasses }: showContactProps) => {
   const [showSpinnerPhone, setShowSpinnerPhone] = useState(false);
 
   const handleShowPhoneNumbers = async () => {
+    if (!executeRecaptcha) return;
+
     setShowSpinnerPhone(true);
 
     try {
-      let recaptchaToken: string | undefined;
-
-      if (executeRecaptcha) {
-        recaptchaToken = await executeRecaptcha("fetch_phone");
-      }
+      const recaptchaToken = await executeRecaptcha("fetch_phone");
 
       const phoneNumber =
         (await fetchPhoneNumber(recaptchaToken)) || "Phone number not found";

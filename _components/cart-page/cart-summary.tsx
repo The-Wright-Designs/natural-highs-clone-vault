@@ -6,11 +6,8 @@ import ButtonType from "@/_components/ui/buttons/button-type";
 import ErrorPopup from "@/_components/ui/error-popup";
 import classNames from "classnames";
 import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
-import {
-  sendOrderEmailStaff,
-  sendOrderEmailCustomer,
-} from "@/_actions/send-order-emails";
-import { generateOrderNumber } from "@/_lib/utils/generate-order-number";
+import { submitOrder } from "@/_actions/send-order-emails";
+import { calculateDeliveryFee } from "@/_lib/utils/delivery-fee";
 import { validateCartStock } from "@/_actions/validate-cart-stock";
 import Link from "next/link";
 
@@ -29,13 +26,6 @@ export default function CartSummary({
     clearCart,
     setShowEmailSubmitted,
   } = useCart();
-
-  const calculateDeliveryFee = (totalClones: number): number => {
-    if (totalClones >= 4 && totalClones <= 12) return 220;
-    if (totalClones >= 13 && totalClones <= 30) return 300;
-    if (totalClones >= 31) return 520;
-    return 280; // Default for edge cases (quantities < 4)
-  };
 
   const getDeliveryFeeNote = (totalClones: number): string => {
     if (totalClones >= 4 && totalClones <= 12) {
@@ -97,71 +87,44 @@ export default function CartSummary({
         return;
       }
 
-      const orderNumber = generateOrderNumber();
+      formDataObj.append(
+        "cartData",
+        JSON.stringify(items.map(({ id, quantity }) => ({ id, quantity }))),
+      );
 
-      formDataObj.append("cartData", JSON.stringify(items));
-      formDataObj.append("totalPrice", totalPrice.toString());
-      formDataObj.append("deliveryFee", deliveryFee.toString());
-      formDataObj.append("totalWithDelivery", totalWithDelivery.toString());
-      formDataObj.append("orderNumber", orderNumber);
+      const result = await submitOrder(formDataObj);
 
-      const staffResult = await sendOrderEmailStaff(formDataObj);
-
-      if (!staffResult.success) {
+      if (!result.success) {
         setError(
-          staffResult.error ||
-            "Failed to process your order. Please try again.",
+          result.error || "Failed to process your order. Please try again.",
         );
         return;
       }
 
-      const customerResult = await sendOrderEmailCustomer(formDataObj, true);
-
-      if (!customerResult.success) {
+      if (!result.confirmationSent) {
         setError(
-          `Order submitted successfully, but there was an issue sending your confirmation email: ${customerResult.error}. Please save your order number: ${orderNumber}`,
+          `Order submitted successfully, but there was an issue sending your confirmation email. Please save your order number: ${result.orderNumber}`,
         );
         setShowEmailSubmitted(true);
         clearCart();
         return;
       }
 
-      if (staffResult.success && customerResult.success) {
-        setShowEmailSubmitted(true);
-        clearCart();
-        setFormData({
-          firstName: "",
-          lastName: "",
-          email: "",
-          phone: "",
-          "address-line1": "",
-          "address-line2": "",
-          "address-level2": "",
-          "address-level1": "",
-          "postal-code": "",
-          country: "South Africa",
-          notes: "",
-        });
-      } else {
-        const errors = [];
-        if (!staffResult.success) {
-          const staffError =
-            staffResult.error ||
-            "We encountered an issue processing your order";
-          errors.push(
-            `Order processing failed: ${staffError}. Please check your details and try again.`,
-          );
-        }
-        if (!customerResult.success) {
-          const customerError =
-            customerResult.error || "We couldn't send your confirmation email";
-          errors.push(`Email confirmation failed: ${customerError}.`);
-        }
-        setError(
-          errors.join(" ") +
-            " If the problem persists, please reach out to our support team.",
-        );
-      }
+      setShowEmailSubmitted(true);
+      clearCart();
+      setFormData({
+        firstName: "",
+        lastName: "",
+        email: "",
+        phone: "",
+        "address-line1": "",
+        "address-line2": "",
+        "address-level2": "",
+        "address-level1": "",
+        "postal-code": "",
+        country: "South Africa",
+        notes: "",
+      });
     } catch (err) {
       setError(
         "We're experiencing technical difficulties. Please try submitting your order again in a few moments. If the issue continues, contact our support team.",

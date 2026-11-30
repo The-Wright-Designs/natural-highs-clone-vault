@@ -3,6 +3,7 @@
 import nodemailer from "nodemailer";
 import { emailTemplate } from "@/_lib/email-template";
 import { verifyRecaptchaToken } from "@/_lib/verify-recaptcha";
+import { escapeHtml } from "@/_lib/utils/escape-html";
 
 interface EmailTemplateData {
   name: string;
@@ -48,10 +49,10 @@ export async function sendEmail(
       }
 
       const emailHtmlContent = emailTemplate({
-        name,
-        email,
-        phone,
-        message,
+        name: escapeHtml(name),
+        email: escapeHtml(email),
+        phone: escapeHtml(phone),
+        message: escapeHtml(message),
       } as EmailTemplateData);
 
       const transporter = nodemailer.createTransport({

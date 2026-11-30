@@ -1,6 +1,6 @@
 "use server";
 
-import { createHash } from "crypto";
+import { createHash, createHmac } from "crypto";
 import { compare, hash } from "bcryptjs";
 import { cookies } from "next/headers";
 import { createStrainSlug } from "@/_lib/utils/slug-utils";
@@ -75,8 +75,35 @@ async function getStoredPasswordHash() {
 }
 
 function sessionToken(passwordHash: string) {
-  const secret = process.env.ADMIN_SESSION_SECRET ?? "";
+  const secret = process.env.ADMIN_SESSION_SECRET;
+  if (!secret) return null;
   return createHash("sha256").update(passwordHash + secret).digest("hex");
+}
+
+function pepper(password: string) {
+  return createHmac("sha256", process.env.ADMIN_SESSION_SECRET ?? "")
+    .update(password)
+    .digest("hex");
+}
+
+async function upgradeStoredHash(password: string) {
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) return null;
+
+  const file = await readRepoFile(CONFIG_PATH, token);
+  if (!file) return null;
+
+  const newHash = await hash(pepper(password), 10);
+
+  const saved = await writeRepoFile(
+    CONFIG_PATH,
+    token,
+    { ...file.content, passwordHash: newHash },
+    file.sha,
+    "chore: update admin password",
+  );
+
+  return saved ? newHash : null;
 }
 
 async function currentSessionToken() {
@@ -88,12 +115,23 @@ async function currentSessionToken() {
 }
 
 async function verifyPassword(submitted: string) {
+  if (!process.env.ADMIN_SESSION_SECRET) {
+    return { valid: false, legacy: false };
+  }
+
   const storedHash = await getStoredPasswordHash();
 
-  if (storedHash) return compare(submitted, storedHash);
+  if (storedHash) {
+    if (await compare(pepper(submitted), storedHash)) {
+      return { valid: true, legacy: false };
+    }
+
+    const legacy = await compare(submitted, storedHash);
+    return { valid: legacy, legacy };
+  }
 
   const fallback = process.env.ADMIN_PASSWORD;
-  return Boolean(fallback) && submitted === fallback;
+  return { valid: Boolean(fallback) && submitted === fallback, legacy: false };
 }
 
 async function isAuthenticated() {
@@ -128,11 +166,20 @@ export async function adminLogin(prevState: unknown, formData: FormData) {
     return { error: "Security verification failed, please refresh and retry" };
   }
 
-  if (typeof submitted !== "string" || !(await verifyPassword(submitted))) {
+  if (typeof submitted !== "string") {
     return { error: "Incorrect password" };
   }
 
-  const token = await currentSessionToken();
+  const { valid, legacy } = await verifyPassword(submitted);
+  if (!valid) {
+    return { error: "Incorrect password" };
+  }
+
+  const upgradedHash = legacy ? await upgradeStoredHash(submitted) : null;
+
+  const token = upgradedHash
+    ? sessionToken(upgradedHash)
+    : await currentSessionToken();
   if (!token) {
     return { error: "Server is not configured for admin login" };
   }
@@ -171,7 +218,7 @@ export async function changePassword(prevState: unknown, formData: FormData) {
     return { success: false, error: "Please fill in every field" };
   }
 
-  if (!(await verifyPassword(currentPassword))) {
+  if (!(await verifyPassword(currentPassword)).valid) {
     return { success: false, error: "Current password is incorrect" };
   }
 
@@ -202,7 +249,7 @@ export async function changePassword(prevState: unknown, formData: FormData) {
       return { success: false, error: "Could not fetch the admin settings" };
     }
 
-    const newHash = await hash(newPassword, 10);
+    const newHash = await hash(pepper(newPassword), 10);
 
     const saved = await writeRepoFile(
       CONFIG_PATH,
@@ -216,7 +263,10 @@ export async function changePassword(prevState: unknown, formData: FormData) {
       return { success: false, error: "Could not save the new password" };
     }
 
-    await setSessionCookie(sessionToken(newHash));
+    const sessionCookie = sessionToken(newHash);
+    if (sessionCookie) {
+      await setSessionCookie(sessionCookie);
+    }
 
     return { success: true, error: null };
   } catch {

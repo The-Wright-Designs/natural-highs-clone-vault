@@ -69,6 +69,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems([]);
   };
 
+  const updatePrices = (prices: Record<string, number>) => {
+    setItems((prevItems) =>
+      prevItems.some(
+        (item) => prices[item.id] !== undefined && prices[item.id] !== item.price,
+      )
+        ? prevItems.map((item) =>
+            prices[item.id] !== undefined
+              ? { ...item, price: prices[item.id] }
+              : item,
+          )
+        : prevItems,
+    );
+  };
+
   const getTotalItems = () => {
     return items.reduce((total, item) => total + item.quantity, 0);
   };
@@ -85,6 +99,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         removeFromCart,
         updateQuantity,
         clearCart,
+        updatePrices,
         getTotalItems,
         getTotalPrice,
         showEmailSubmitted,
